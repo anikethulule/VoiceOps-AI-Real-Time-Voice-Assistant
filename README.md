@@ -1,8 +1,8 @@
 # VoiceOps AI - Real-Time AI Voice Assistant
 
-A real-time AI voice assistant for DevOps learning, troubleshooting guidance, and safe local diagnostics.
+A real-time AI assistant for DevOps learning, troubleshooting guidance, and read-only local diagnostics. Use it through the Quick Actions panel, text chat, or voice.
 
-The browser captures microphone audio and streams it over WebSocket to a FastAPI backend. The backend keeps a Gemini Live session open, streams the assistant's voice back to the browser, and exposes a small set of read-only DevOps tools.
+The browser sends microphone audio or chat text over WebSocket to a FastAPI backend. The backend keeps a Gemini Live session open, streams the assistant's voice and transcript back to the browser, and exposes read-only DevOps tools.
 
 ## Project structure
 
@@ -17,7 +17,7 @@ VoiceOps-AI-Real-Time-Voice-Assistant/
 │
 ├── frontend/
 │   ├── index.html
-│   ├── main.js
+│   ├── main-enhanced.js
 │   └── pcm-processor.js
 │
 ├── assets/
@@ -29,6 +29,9 @@ VoiceOps-AI-Real-Time-Voice-Assistant/
 │   ├── DOCKER_COMPOSE.md
 │   └── TOOLS.md
 │
+├── AWS_EC2_DEPLOYMENT_GUIDE.md
+├── DEVELOPER_GUIDE.md
+├── TOOL_EXAMPLES.md
 ├── Dockerfile
 ├── compose.yaml
 ├── compose.safe.yaml
@@ -50,25 +53,22 @@ VoiceOps-AI-Real-Time-Voice-Assistant/
 
 ## What the demo can do
 
-- Real-time voice conversation with Gemini Live
-- Professional UI for real-time AI interactions
+- Answer DevOps learning and troubleshooting questions in a text chat
+- Stream microphone audio to Gemini Live and play spoken responses
+- Offer a **Quick Actions** panel for common diagnostics
+- Keep multiple conversations in browser-local history
 - Explain Linux, Docker, Kubernetes, Jenkins, CI/CD, networking, and troubleshooting concepts
-- Check CPU usage
-- Check memory usage
-- Check disk usage
-- Check TCP ports
-- Check HTTP/HTTPS endpoints
-- List running Docker containers when Docker socket access is explicitly enabled
-- Show transcripts and tool activity in the UI
+- Run read-only host, network, endpoint, and Docker diagnostics (see [Tool capabilities](#tool-capabilities))
+- Show conversation transcripts and diagnostic activity in the chat
 
-The project intentionally exposes only read-only diagnostics. It does not provide arbitrary shell execution or destructive infrastructure actions.
+The Quick Actions panel is a set of prompt shortcuts, not a separate chat mode. You can also type a prompt or ask it by voice; all three options use the same assistant conversation. The project does not expose arbitrary shell execution or tools that change or delete infrastructure.
 
 ## Architecture
 
 ```text
-Browser microphone
+Browser UI
       |
-      | WebSocket (16 kHz PCM)
+      | WebSocket: 16 kHz PCM audio or chat/Quick Actions text
       v
 FastAPI / Uvicorn
       |
@@ -80,9 +80,9 @@ Google GenAI SDK
       v
 Gemini Live API
       |
-      | streamed voice
+      | streamed voice and transcript
       v
-Browser speaker
+Browser UI
 ```
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the detailed flow.
@@ -255,23 +255,44 @@ Check port 8080 on host.docker.internal.
 Check http://host.docker.internal:8080/health.
 ```
 
-## Demo prompts
+## Using the assistant
 
-After clicking **Start Live Session**, try:
+Start the app and open `http://localhost:8000`. Then choose one of the following:
+
+- **Quick Actions:** Select an item in the right-hand Quick Actions panel to send its prompt.
+- **Chat:** Type a question and press Enter to send it. Use Shift+Enter for a new line.
+- **Voice:** Select the microphone button and speak. Your browser will ask for microphone permission.
+
+Try these prompts in chat or by voice:
 
 ```text
 What's my CPU usage?
 Check memory usage.
 Check disk space.
-Show running Docker containers.
-Check port 8080 on host.docker.internal.
-Check http://host.docker.internal:8080/health.
+List the top running processes.
+Check network status.
+Check system uptime.
+Run a basic security status check.
+Show all Docker containers, including stopped ones.
+Show the last 50 log lines for container <name>.
+Check CPU and memory stats for container <name>.
+List Docker images, volumes, networks, or system information.
+Check port 8080 on localhost.
+Check http://localhost:8080/health.
 Explain CrashLoopBackOff.
 What's the difference between a Docker image and a container?
 How would you troubleshoot a failed Jenkins pipeline?
 ```
 
-For conceptual DevOps questions, Gemini answers directly. For supported diagnostics, Gemini can invoke a read-only tool and the UI displays the tool activity and result.
+For conceptual DevOps questions, Gemini responds conversationally. For supported diagnostics, it can call a tool and show a summary in the chat. The diagnostics describe the environment where the backend runs. When using Docker Compose, `localhost` refers to the VoiceOps container; use `host.docker.internal` to reach a service on the host.
+
+## Tool capabilities
+
+The assistant provides read-only diagnostics for CPU, memory, disk, running processes, network status, system uptime, and a basic security status check. It can also test TCP port reachability and HTTP/HTTPS endpoints.
+
+When the Docker Engine socket is available, Docker tools can list running or all containers, retrieve container logs and resource stats, inspect container details and status, and list images, volumes, networks, and Docker system information. Docker tools require the socket mount described in the [Docker Compose guide](docs/DOCKER_COMPOSE.md); the safe Compose configuration does not enable them.
+
+These are diagnostics, not a complete security audit. The assistant cannot run arbitrary commands, restart or delete containers, modify files, deploy infrastructure, or change Kubernetes, Jenkins, or cloud resources. Host metrics describe the backend's runtime environment (the container when running in Docker). Some host checks read Linux `/proc` files and may not be available in every native environment.
 
 ## Documentation
 
@@ -279,105 +300,6 @@ For conceptual DevOps questions, Gemini answers directly. For supported diagnost
 - [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) — native local execution
 - [`docs/DOCKER_COMPOSE.md`](docs/DOCKER_COMPOSE.md) — Docker Compose execution
 - [`docs/TOOLS.md`](docs/TOOLS.md) — read-only tool behavior and boundaries
-
-### New Features Documentation (Voice & Chat)
-
-- [`QUICK_START_VOICE_CHAT.md`](QUICK_START_VOICE_CHAT.md) — **Start here!** 5-minute quick start guide
-- [`VOICE_CHAT_INTEGRATION.md`](VOICE_CHAT_INTEGRATION.md) — Technical integration details for voice and chat
-- [`UI_FEATURES_GUIDE.md`](UI_FEATURES_GUIDE.md) — User guide for all professional UI features
-- [`UI_IMPROVEMENTS.md`](UI_IMPROVEMENTS.md) — Technical details of UI enhancements
-- [`IMPLEMENTATION_SUMMARY.md`](IMPLEMENTATION_SUMMARY.md) — Complete implementation overview
-- [`DEPLOYMENT_CHECKLIST.md`](DEPLOYMENT_CHECKLIST.md) — Production deployment checklist
-
-## Features
-
-### Voice Input 🎤
-- Real-time microphone audio streaming
-- Echo cancellation and noise suppression
-- Automatic transcription of voice input
-- Visual recording indicator
-- Works with built-in and external microphones
-
-### Text Chat 💬
-- Send messages via text input
-- Keyboard shortcut support (Ctrl+Enter)
-- Quick action buttons for common questions
-- Full message history
-
-### Professional UI ✨
-- Enterprise-grade dark theme
-- Markdown rendering in responses
-- Syntax highlighting for code blocks
-- Settings modal for preferences
-- Toast notifications for feedback
-- Help & keyboard shortcuts guide
-- Chat export functionality
-- Mobile responsive design
-
-### Advanced Features 🚀
-- Keyboard shortcuts (Ctrl+Enter, Ctrl+L, etc.)
-- Persistent user settings
-- Sound notifications (optional)
-- Auto-scroll to new messages
-- Connection status indicator
-- Tool execution results display
-
-## Quick Start
-
-### 1. Setup (2 minutes)
-```bash
-cp .env.example .env
-# Edit .env and add your GOOGLE_API_KEY
-uv sync --frozen
-```
-
-### 2. Run the server (1 minute)
-```bash
-uv run uvicorn app.server:app --host 0.0.0.0 --port 8000
-# Or: ./run-local.sh (Linux/macOS)
-# Or: .\run-local.ps1 (PowerShell)
-```
-
-### 3. Open in browser
-```
-http://localhost:8000
-```
-
-### 4. Start using!
-- **Voice**: Click 🎤 button and speak
-- **Chat**: Type your question and press Ctrl+Enter
-- **Settings**: Click ⚙️ to customize
-
-See [`QUICK_START_VOICE_CHAT.md`](QUICK_START_VOICE_CHAT.md) for detailed instructions.
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+Enter` / `Cmd+Enter` | Send message |
-| `Ctrl+L` / `Cmd+L` | Clear chat |
-| `Ctrl+Space` | Toggle voice recording |
-| `/` | Focus input field |
-
-## Browser Compatibility
-
-| Browser | Voice | Chat | Notes |
-|---------|-------|------|-------|
-| Chrome | ✅ | ✅ | Recommended |
-| Firefox | ✅ | ✅ | Recommended |
-| Safari | ✅ | ✅ | Requires HTTPS |
-| Edge | ✅ | ✅ | Recommended |
-
-## Deployment
-
-Ready to deploy? Follow the [`DEPLOYMENT_CHECKLIST.md`](DEPLOYMENT_CHECKLIST.md) for:
-- Production verification
-- Cloud deployment options (AWS, Heroku, Railway, etc.)
-- Monitoring and maintenance
-- Security hardening
-
-Deployment options:
-- **Local**: `python -m app.server`
-- **Docker**: `docker compose up`
-- **AWS EC2**: See [`AWS_EC2_DEPLOYMENT_GUIDE.md`](AWS_EC2_DEPLOYMENT_GUIDE.md)
-- **Cloud Platforms**: Railway, Render, Google Cloud Run, Heroku, etc.
+- [`AWS_EC2_DEPLOYMENT_GUIDE.md`](AWS_EC2_DEPLOYMENT_GUIDE.md) — deployment instructions for AWS EC2
+- [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md) — project development notes
+- [`TOOL_EXAMPLES.md`](TOOL_EXAMPLES.md) — examples for developing additional tools
