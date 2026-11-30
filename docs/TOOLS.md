@@ -1,35 +1,49 @@
 # Read-Only DevOps Tools
 
-The assistant exposes only a small set of safe diagnostic tools. It does not expose arbitrary shell execution.
+The assistant can call the diagnostic tools below while answering a user in text chat or by voice. The Quick Actions panel includes shortcuts for common host checks. Tool calls report activity in the conversation.
+
+## Host and network diagnostics
 
 | Tool | Purpose | Example request |
 |---|---|---|
-| `check_cpu_usage` | Reads CPU utilization | "What's my CPU usage?" |
-| `check_memory_usage` | Reads memory utilization | "Check memory usage." |
-| `check_disk_usage` | Reads root filesystem usage | "Check disk space." |
-| `check_local_port` | Attempts a TCP connection | "Check port 8080 on localhost." |
-| `check_http_endpoint` | Performs an HTTP/HTTPS request and reports status | "Check http://localhost:8080/health." |
-| `list_docker_containers` | Lists running Docker containers via the Engine API | "Show running Docker containers." |
+| `check_cpu_usage` | Reads CPU utilization in the backend environment | "What's my CPU usage?" |
+| `check_memory_usage` | Reads memory utilization in the backend environment | "Check memory usage." |
+| `check_disk_usage` | Reads usage for the root filesystem | "Check disk space." |
+| `list_running_processes` | Lists up to 10 processes ordered by memory usage | "List the top running processes." |
+| `check_network_status` | Reports hostname, interface traffic, listening TCP ports, and an internet connectivity check | "Check network status." |
+| `check_system_uptime` | Reports uptime and load average | "Check system uptime." |
+| `check_security_status` | Runs a basic check for root privileges, ports listening on all interfaces, and selected SSH settings | "Run a basic security status check." |
 
-## Deliberate limitations
+These metrics describe the environment where the backend runs. In Docker, that is the container/runtime environment, not necessarily the host operating system. Process, network, uptime, and security checks read Linux `/proc` files and may be unavailable in other environments. The security check is not a full security audit.
 
-The demo does not expose tools for:
+## Connectivity checks
 
-- deleting or restarting containers
-- arbitrary shell commands
-- deleting Kubernetes resources
-- changing Jenkins configuration
-- terminating cloud resources
-- modifying files
-- deploying infrastructure
+| Tool | Purpose | Example request |
+|---|---|---|
+| `check_local_port` | Attempts a TCP connection to a host and port | "Check port 8080 on localhost." |
+| `check_http_endpoint` | Requests an HTTP or HTTPS endpoint and reports its status | "Check http://localhost:8080/health." |
 
-The assistant can still explain those topics conversationally, but it should not claim to have executed unsupported actions.
+When running in Docker Compose, `localhost` refers to the VoiceOps container. Use `host.docker.internal` to check a service on the host machine.
 
-## Environment scope
+## Docker diagnostics
 
-CPU, memory, and disk metrics always describe the environment in which the backend is running.
+Docker tools use the Docker Engine API and are available only when the application can access the Docker socket. They provide:
 
-- Native run: they describe the local OS/runtime visible to the Python process.
-- Docker run: they describe the container/cgroup-visible environment.
+| Tool | Purpose | Example request |
+|---|---|---|
+| `list_docker_containers` | Lists running containers | "Show running Docker containers." |
+| `list_all_docker_containers` | Lists running and stopped containers | "Show all Docker containers." |
+| `get_docker_container_logs` | Retrieves recent logs for a named container (50 lines by default; up to 500) | "Show the last 50 log lines for container api." |
+| `get_docker_container_stats` | Reports a container's CPU and memory usage | "Check resource stats for container api." |
+| `list_docker_images` | Lists local images | "List Docker images." |
+| `inspect_docker_container` | Reports selected container details | "Inspect container api." |
+| `get_docker_container_status` | Reports a container's state | "What's the status of container api?" |
+| `list_docker_volumes` | Lists Docker volumes | "List Docker volumes." |
+| `get_docker_network_info` | Reports Docker network and connected-container information | "Show Docker network information." |
+| `get_docker_system_info` | Reports Docker version, storage driver, and resource counts | "Show Docker system information." |
 
-Docker container listing is a separate tool and uses the Docker Engine socket when explicitly mounted.
+The default `compose.yaml` mounts the Docker socket to enable these tools. Socket access is security-sensitive and should only be enabled for a trusted local demo. The `compose.safe.yaml` configuration does not mount it. See [Docker Compose setup](DOCKER_COMPOSE.md).
+
+## Boundaries
+
+The tools are for observation. They do not execute arbitrary shell commands, modify files, restart or delete containers, or make changes to Kubernetes, Jenkins, or cloud infrastructure. The assistant can explain how to perform actions, but should not claim it has executed actions for which no tool exists.
